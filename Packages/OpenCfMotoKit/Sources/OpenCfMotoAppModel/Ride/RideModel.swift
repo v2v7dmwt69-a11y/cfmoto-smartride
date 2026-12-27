@@ -577,7 +577,7 @@ public final class RideModel {
         }
         if smartRideActive {
             smartRide.update(canvas: negotiatedCanvas.map { DashSize(width: Double($0.width), height: Double($0.height)) }
-                             ?? previewCanvas.size, nowPlaying: nowPlayingProvider?())
+                             ?? previewCanvas.size, nowPlaying: nowPlayingProvider?(), speedText: speedText)
             if let command = smartRide.handle(input) { musicCommandSink?(command, true) }
             core.services.projection.invalidate()
             return
