@@ -93,6 +93,16 @@ final class RideModelTests: XCTestCase {
     }
 
     @MainActor
+    func testUnavailableGpsSpeedIsNotReportedAsZero() async {
+        let h = AppTestHarness()
+        h.ride.startLocationPreview()
+        h.location.emit(fix(speed: nil))
+        XCTAssertEqual(h.ride.speedText, "")
+        h.location.emit(fix(speed: -1, t: 1_790_000_001_000))
+        XCTAssertEqual(h.ride.speedText, "")
+    }
+
+    @MainActor
     func testRawHeadingReachesTheNavigationSession() async {
         let h = AppTestHarness()
         h.location.emit(fix(speed: 0))
@@ -127,6 +137,23 @@ final class RideModelTests: XCTestCase {
         XCTAssertTrue(card)
         tap(h, region: "fab.menu")
         XCTAssertEqual(h.ride.ui.state.sheet, .menu)
+    }
+
+    @MainActor
+    func testSmartRideIgnoresDashTouches() async {
+        let h = AppTestHarness()
+        h.ride.flushModel()
+        let before = h.ride.dashUIState
+        h.ride.setProjectionMode(.smartRide)
+        let now = h.core.services.clock.now()
+        let region = h.ride.displayList(now: now).hitRegions.last { $0.id == "fab.menu" }
+        XCTAssertNotNil(region)
+        if let region {
+            let x = Int(region.rect.midX), y = Int(region.rect.midY)
+            h.ride.handleDashTouch(DashTouch(action: .down, x: x, y: y, time: now))
+            h.ride.handleDashTouch(DashTouch(action: .up, x: x, y: y, time: now + 0.05))
+        }
+        XCTAssertEqual(h.ride.dashUIState, before, "SmartRide must not accept touch input")
     }
 
     @MainActor
