@@ -64,22 +64,8 @@ final class SmartRideController: @unchecked Sendable {
         case .savedPlace:
             page = .navigation
             selectedPage = .navigation
-        case let .touch(touch):
-            // Dash touch coordinates are canvas pixels. Activate tabs on UP so a drag
-            // across the rail never changes the selected page accidentally.
-            guard touch.action == .up else { break }
-            let sideX = canvas.width * 0.60
-            guard Double(touch.x) >= sideX, touch.y >= 42 else { break }
-            let tabGap = 7.0
-            let tabH = min(42.0, max(32.0, (canvas.height * 0.22 - tabGap * 2) / 3))
-            for (index, tab) in Page.allCases.enumerated() {
-                let top = 42.0 + Double(index) * (tabH + tabGap)
-                if Double(touch.y) >= top && Double(touch.y) <= top + tabH {
-                    selectedPage = tab
-                    page = tab
-                    break
-                }
-            }
+        case .touch:
+            break // The motorcycle display is not touch-enabled; SmartRide uses handlebar controls only.
         }
         return nil
     }
