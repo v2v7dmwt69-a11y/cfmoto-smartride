@@ -238,6 +238,24 @@ public final class ControlsModel {
         lastRawEvent = signal.steps > 1 ? "\(signal.event.rawValue) \u{00D7}\(signal.steps)" : signal.event.rawValue
         guard !mirrorMode else { return } // mirrored apps cannot be driven from the dash
         if core.garage.selected?.id != bikeId { reloadConfiguration() } // per-bike map / presence
+
+        // In SmartRide, the optional AVRCP absolute-volume path represents the physical
+        // up/down rocker. Keep it separate from previous/next track so BACK remains left.
+        if smartRideMode {
+            switch signal.event {
+            case .volumeUp:
+                lastCommand = "Volume up → SmartRide up"
+                inputSink?(.key(.up))
+                return
+            case .volumeDown:
+                lastCommand = "Volume down → SmartRide down"
+                inputSink?(.key(.down))
+                return
+            default:
+                break
+            }
+        }
+
         deliver(engine.handle(signal.event, at: signal.time, steps: signal.steps))
         scheduleTick()
     }
@@ -313,16 +331,18 @@ public final class ControlsModel {
         let bike = core.garage.selected?.id
         var configuration = HandlebarGestureEngine.Configuration(settings: core.currentSettings, snappySingles: store.snappySingles)
         if smartRideMode {
-            // The physical SET/Select is a discrete AVRCP event on iOS: use its short press
-            // to move right. The API does not expose a SET press/release pair, so selectLong
-            // is configured for future-capable transports but cannot currently be detected.
+            // SmartRide: SET tap = right, SET double-tap = Enter; BACK tap = left,
+            // BACK double-tap = Back. Defer singles so a double never performs the
+            // single action first. The default engine window is 300 ms.
+            configuration.snappySingles = false
             configuration.buttonMap[.selectPress] = .knobFwd
-            configuration.buttonMap[.selectLong] = .select
-            // BACK's seekBackward begin/end is observable on some dashboards, so keep short
-            // BACK as left and use the actual hold gesture as Back when the source provides it.
+            configuration.buttonMap[.selectDouble] = .select
+            configuration.buttonMap[.selectLong] = .none
             configuration.buttonMap[.navBack] = .knobBack
-            configuration.buttonMap[.navBackLong] = .back
+            configuration.buttonMap[.navBackDouble] = .back
+            configuration.buttonMap[.navBackLong] = .none
             configuration.buttonMap[.navFwd] = .knobFwd
+            configuration.buttonMap[.navFwdLong] = .none
         }
         engine.configuration = configuration
         syncRemoteClaim() // capture switched on / off, or another bike selected
