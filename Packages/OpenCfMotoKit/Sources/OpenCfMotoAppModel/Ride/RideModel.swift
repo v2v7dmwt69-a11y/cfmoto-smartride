@@ -678,7 +678,7 @@ public final class RideModel {
         let smartRide = self.smartRide
         let router = self.projectionRouter
         projection.setDisplayListProvider { now in
-            router.isSmartRide() ? smartRide.displayList(now: now) : ui.displayList(now: now)
+            router.isSmartRide() ? smartRide.displayList(now: now, map: ui.displayList(now: now)) : ui.displayList(now: now)
         }
         // Each own-UI mode owns its hold card, but both use the same encoder and projection.
         projection.setHoldDisplayListProvider { now in
