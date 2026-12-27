@@ -28,12 +28,14 @@ final class SmartRideController: @unchecked Sendable {
     private var page: Page = .navigation
     private var selectedPage: Page = .navigation
     private var nowPlaying: DashNowPlaying?
+    private var gpsSpeedText: String?
     private var canvas = DashSize(width: 800, height: 384)
 
-    func update(canvas: DashSize, nowPlaying: DashNowPlaying?) {
+    func update(canvas: DashSize, nowPlaying: DashNowPlaying?, speedText: String? = nil) {
         lock.lock(); defer { lock.unlock() }
         self.canvas = canvas
         self.nowPlaying = nowPlaying
+        self.gpsSpeedText = speedText?.isEmpty == false ? speedText : nil
     }
 
     /// Rotary events are the normal iOS focus-navigation path. A tap on Select is a
@@ -141,9 +143,9 @@ final class SmartRideController: @unchecked Sendable {
         fill(rpmRect, DashColor(rgb: 0x172231), radius: 9)
         text("VELOCIDADE", DashRect(x: speedRect.x + 8, y: speedRect.y + 7, width: metricW - 16, height: 14), 9, muted, .bold)
         text("RPM", DashRect(x: rpmRect.x + 8, y: rpmRect.y + 7, width: metricW - 16, height: 14), 9, muted, .bold)
-        text("—", DashRect(x: speedRect.x + 8, y: speedRect.y + 22, width: metricW - 16, height: 29), 23, white, .bold)
+        text(gpsSpeedText ?? "—", DashRect(x: speedRect.x + 8, y: speedRect.y + 22, width: metricW - 16, height: 29), gpsSpeedText == nil ? 23 : 15, white, .bold)
         text("—", DashRect(x: rpmRect.x + 8, y: rpmRect.y + 22, width: metricW - 16, height: 29), 23, white, .bold)
-        text("SEM TELEMETRIA", DashRect(x: sideX + 16, y: metricTop + speedRect.height + 5, width: sideW - 32, height: 13), 9, muted)
+        text(gpsSpeedText == nil ? "AGUARDANDO GPS" : "VELOCIDADE GPS", DashRect(x: sideX + 16, y: metricTop + speedRect.height + 5, width: sideW - 32, height: 13), 9, muted)
 
         if page == .music {
             let title = nowPlaying?.title ?? "Sem reprodução"
