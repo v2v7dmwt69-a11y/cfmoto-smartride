@@ -118,6 +118,22 @@ final class HandlebarEngineTests: XCTestCase {
         XCTAssertEqual(trace(e.handle(.forward, atMs: 3500)), ["3300 navBack → knobBack"])
     }
 
+    func testSmartRideSetAndBackDoubleTapsDeferSingles() {
+        let e = engine(map: HandlebarPresets.smartRideMapping, snappy: false)
+
+        // SET single waits; SET double confirms without first moving right.
+        XCTAssertEqual(e.handle(.select, atMs: 1000), [])
+        XCTAssertEqual(trace(e.handle(.select, atMs: 1200)), ["1200 selectDouble → select"])
+
+        // BACK single waits; BACK double goes Back without first moving left.
+        XCTAssertEqual(e.handle(.backward, atMs: 2000), [])
+        XCTAssertEqual(trace(e.handle(.backward, atMs: 2200)), ["2200 navBackDouble → back"])
+
+        // A lone SET tap is committed as right after the configured 300 ms window.
+        XCTAssertEqual(e.handle(.select, atMs: 3000), [])
+        XCTAssertEqual(trace(e.tick(atMs: 3300)), ["3300 selectPress → knobFwd"])
+    }
+
     // MARK: iOS discrete commands and seek holds
 
     func testIOSDefaultMapOnDiscreteCommands() {
