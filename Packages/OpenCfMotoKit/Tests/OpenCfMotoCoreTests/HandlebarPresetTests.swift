@@ -70,10 +70,10 @@ final class HandlebarPresetTests: XCTestCase {
         XCTAssertEqual(m.count, 9)
         XCTAssertEqual(m[.selectPress], .knobFwd)       // SET tap = right
         XCTAssertEqual(m[.selectDouble], .select)       // SET double = Enter
-        XCTAssertEqual(m[.selectLong], .none)
+        XCTAssertEqual(m[.selectLong], ButtonAction.none)
         XCTAssertEqual(m[.navBack], .knobBack)          // BACK tap = left
         XCTAssertEqual(m[.navBackDouble], .back)        // BACK double = Back
-        XCTAssertEqual(m[.navBackLong], .none)
+        XCTAssertEqual(m[.navBackLong], ButtonAction.none)
     }
 
     func testIdsRoundTripAndPresetIds() {
