@@ -9,9 +9,11 @@ on:
 permissions:
   contents: read
 
+# Keep the latest run from cancelling an active run. Heavy macOS jobs below are
+# serialized to avoid competing for the same hosted runner capacity.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   core-linux:
@@ -76,6 +78,7 @@ jobs:
           python3 tools/release/test_altsource.py
 
   apple:
+    needs: [testflight-helper-macos]
     name: Package tests (macOS) + iOS app build
     runs-on: macos-15
     steps:
@@ -149,6 +152,7 @@ jobs:
   # Riders install with the newest Xcode (it is the one that supports the newest iOS on their iPhone),
   # not the runner's default: build the iPhone slice with the newest stable Xcode on the image too.
   iphone-newest-xcode:
+    needs: [apple]
     name: iPhone build (newest Xcode on the runner)
     runs-on: macos-15
     steps:
@@ -406,6 +410,7 @@ jobs:
   # all three), its stable-name copy and SHA256SUMS.txt; the AltStore / SideStore source read from
   # that IPA (tools/release/altsource.py).
   sideload:
+    needs: [iphone-newest-xcode]
     name: Sideload IPA dry run (free flavour, newest Xcode)
     runs-on: macos-15
     timeout-minutes: 60
