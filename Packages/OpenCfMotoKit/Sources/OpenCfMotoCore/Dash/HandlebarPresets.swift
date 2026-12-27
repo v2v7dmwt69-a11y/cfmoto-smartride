@@ -131,6 +131,22 @@ public enum HandlebarPresets {
         return m
     }()
 
+    /// SmartRide's iOS-only mapping for the BACK / SET controls:
+    /// SET = next on a single tap, Enter on a double; BACK = previous on a single,
+    /// Back on a double. Singles are deferred by the app-layer engine configuration.
+    public static let smartRideMapping: [ButtonGesture: ButtonAction] = {
+        var m = iosDefaultMapping
+        m[.selectPress] = .knobFwd
+        m[.selectDouble] = .select
+        m[.selectLong] = .none
+        m[.navBack] = .knobBack
+        m[.navBackDouble] = .back
+        m[.navBackLong] = .none
+        m[.navFwd] = .knobFwd
+        m[.navFwdLong] = .none
+        return m
+    }()
+
     /// Every gesture → action map is complete (all nine gestures); missing entries fall back to `fallback`.
     public static func completed(_ map: [ButtonGesture: ButtonAction],
                                  fallback: [ButtonGesture: ButtonAction] = iosDefaultMapping) -> [ButtonGesture: ButtonAction] {
