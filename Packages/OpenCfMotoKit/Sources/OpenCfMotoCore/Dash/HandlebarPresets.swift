@@ -138,12 +138,12 @@ public enum HandlebarPresets {
         var m = iosDefaultMapping
         m[.selectPress] = .knobFwd
         m[.selectDouble] = .select
-        m[.selectLong] = .none
+        m[.selectLong] = ButtonAction.none
         m[.navBack] = .knobBack
         m[.navBackDouble] = .back
-        m[.navBackLong] = .none
+        m[.navBackLong] = ButtonAction.none
         m[.navFwd] = .knobFwd
-        m[.navFwdLong] = .none
+        m[.navFwdLong] = ButtonAction.none
         return m
     }()
 
