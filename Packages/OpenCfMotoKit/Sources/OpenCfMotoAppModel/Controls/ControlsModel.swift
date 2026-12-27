@@ -323,8 +323,6 @@ public final class ControlsModel {
             configuration.buttonMap[.navBack] = .knobBack
             configuration.buttonMap[.navBackLong] = .back
             configuration.buttonMap[.navFwd] = .knobFwd
-            configuration.buttonMap[.up] = .up
-            configuration.buttonMap[.down] = .down
         }
         engine.configuration = configuration
         syncRemoteClaim() // capture switched on / off, or another bike selected
