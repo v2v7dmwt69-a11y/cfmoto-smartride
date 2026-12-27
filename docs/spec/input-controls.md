@@ -1516,3 +1516,25 @@ In both options, rely on the on-phone pad, Lock Screen controls and a Live Activ
     mapped to Home, that meant "focus next, then open the menu". P0 maps every double to none on the iOS
     default map, so a double is its single, once (quick) or twice (slow); "deferred singles" remain an option
     for maps whose ×2 is mapped (the single-button option, BACK/SET).
+
+## 9.4 SmartRide BACK / SET mapping [IMPLEMENTED]
+
+SmartRide applies a session-only iOS mapping and restores the rider's normal per-bike map
+when the mode ends. It does not change Dash UI or Mirror.
+
+| Physical control | Single press | Double press |
+| --- | --- | --- |
+| SET | Move selection right | Enter / confirm |
+| BACK | Move selection left | Back to navigation |
+| ▲ / ▼ | Move selection up / down (experimental volume observation) | — |
+
+Single presses are deferred until the configured double-tap window expires, so a double press
+never performs the single action first. The default window is 300 ms; the rider's configured
+timing is respected. SET/BACK holds are not used in SmartRide because iOS does not reliably
+expose a press/release pair for those keys.
+
+The ▲/▼ mapping uses the optional iOS `outputVolume` observation path, which is off by default
+and must be enabled by the rider. In SmartRide, volume-up/down signals are routed directly to
+the vertical navigation inputs, separately from the AVRCP previous/next track events used by
+BACK/other transport keys. Availability remains dependent on the bike firmware and iOS event
+delivery; verify on the actual motorcycle before relying on it.
