@@ -1,20 +1,32 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// SmartRide: optional, CarPlay-inspired landscape interface rendered by the existing dash pipeline.
+// SmartRide: CarPlay-inspired landscape interface rendered by the existing dash pipeline.
 
 import Foundation
 import OpenCfMotoCore
 
 /// Thread-safe controller because the projection provider is called from the render/link queue.
 final class SmartRideController: @unchecked Sendable {
-    enum Page: Int, CaseIterable { case home, navigation, music, bike
+    enum Page: Int, CaseIterable {
+        case navigation, music, bike
         var title: String {
-            switch self { case .home: return "SMART RIDE"; case .navigation: return "NAVEGAÇÃO"
-            case .music: return "MÚSICA"; case .bike: return "MOTA" }
+            switch self {
+            case .navigation: return "NAVEGAÇÃO"
+            case .music: return "MÚSICA"
+            case .bike: return "MOTA"
+            }
+        }
+        var symbol: String {
+            switch self {
+            case .navigation: return "MAPA"
+            case .music: return "MÚSICA"
+            case .bike: return "MOTA"
+            }
         }
     }
 
     private let lock = NSLock()
-    private var page: Page = .home
+    private var page: Page = .navigation
+    private var selectedPage: Page = .navigation
     private var nowPlaying: DashNowPlaying?
     private var canvas = DashSize(width: 800, height: 384)
 
@@ -24,61 +36,130 @@ final class SmartRideController: @unchecked Sendable {
         self.nowPlaying = nowPlaying
     }
 
-    /// Returns a music command when ENTER is pressed on the music page.
+    /// Rotary events are the normal iOS focus-navigation path. A tap on Select is a
+    /// discrete AVRCP event; iOS does not expose the physical button's press duration.
     func handle(_ input: DashInput) -> MusicCommand? {
-        guard case let .key(key) = input else { return nil }
         lock.lock(); defer { lock.unlock() }
-        switch key {
-        case .left: page = Page(rawValue: max(0, page.rawValue - 1)) ?? .home
-        case .right: page = Page(rawValue: min(Page.allCases.count - 1, page.rawValue + 1)) ?? .bike
-        case .home: page = .home
-        case .back: page = .home
-        case .up: page = .home
-        case .down: page = .bike
-        case .enter:
-            if page == .music { return .playPause }
-        case .assistant: page = .navigation
+        switch input {
+        case let .knob(delta):
+            moveSelection(by: delta)
+        case let .key(key):
+            switch key {
+            case .left, .up:
+                moveSelection(by: -1)
+            case .right, .down:
+                moveSelection(by: 1)
+            case .home, .back:
+                page = .navigation
+                selectedPage = .navigation
+            case .assistant:
+                page = .navigation
+                selectedPage = .navigation
+            case .enter:
+                page = selectedPage
+                if page == .music { return .playPause }
+            }
+        case .savedPlace:
+            page = .navigation
+            selectedPage = .navigation
+        case .touch:
+            break
         }
         return nil
     }
 
-    func displayList(now: TimeInterval) -> DashDisplayList {
+    private func moveSelection(by delta: Int) {
+        guard delta != 0 else { return }
+        let count = Page.allCases.count
+        let current = selectedPage.rawValue
+        let next = (current + delta % count + count) % count
+        selectedPage = Page(rawValue: next) ?? .navigation
+        page = selectedPage
+    }
+
+    /// Reuses the real map display list produced by DashUIController, then lays out the
+    /// SmartRide instrument/sidebar over its right-hand 40 percent.
+    func displayList(now: TimeInterval, map: DashDisplayList? = nil) -> DashDisplayList {
         lock.lock(); defer { lock.unlock() }
         let w = max(320, canvas.width), h = max(180, canvas.height)
         let bg = DashColor(rgb: 0x080D16)
-        let panel = DashColor(rgb: 0x151F2E)
+        let panel = DashColor(rgb: 0x101722)
+        let selected = DashColor(rgb: 0x20344A)
         let muted = DashColor(rgb: 0x9AA9BC)
         let white = DashColor(rgb: 0xF5F8FC)
-        var commands: [DashDrawCommand] = []
-        var hits: [DashHitRegion] = []
-        func text(_ value: String, _ rect: DashRect, _ size: Double, _ color: DashColor, _ weight: DashFontWeight = .medium, _ align: DashTextAlignment = .left) {
-            commands.append(.text(value, rect, DashTextStyle(font: DashFont(size: size, weight: weight), color: color, alignment: align)))
+        let accent = DashColor(rgb: 0x18A7F8)
+        let sideX = w * 0.60
+        let sideW = w - sideX
+        var commands = map?.commands ?? []
+        var hits = map?.hitRegions ?? []
+
+        func text(_ value: String, _ rect: DashRect, _ size: Double, _ color: DashColor,
+                  _ weight: DashFontWeight = .medium, _ align: DashTextAlignment = .left) {
+            commands.append(.text(value, rect,
+                DashTextStyle(font: DashFont(size: size, weight: weight), color: color, alignment: align)))
         }
-        commands.append(.fill(.rect(DashRect(x: 0, y: 0, width: w, height: h)), bg, .nonZero))
-        text(page.title, DashRect(x: 30, y: 18, width: w - 60, height: 30), 18, muted, .bold)
-        let cards = [
-            ("NAVEGAÇÃO", "MAPA", DashColor(rgb: 0x2785F5)),
-            ("MÚSICA", nowPlaying?.title ?? "Apple Music", DashColor(rgb: 0xD94B83)),
-            ("MOTA", "DADOS DA VIAGEM", DashColor(rgb: 0x16A58A))
-        ]
-        let gap = 18.0, left = 30.0, top = 72.0
-        let cardW = (w - left * 2 - gap * 2) / 3
-        for (i, card) in cards.enumerated() {
-            let r = DashRect(x: left + Double(i) * (cardW + gap), y: top, width: cardW, height: h - top - 42)
-            commands.append(.fill(.roundedRect(r, topLeft: 18, topRight: 18, bottomRight: 18, bottomLeft: 18), panel, .nonZero))
-            let dot = DashRect(x: r.x + 18, y: r.y + 18, width: 12, height: 12)
-            commands.append(.fill(.roundedRect(dot, topLeft: 6, topRight: 6, bottomRight: 6, bottomLeft: 6), card.2, .nonZero))
-            text(card.0, DashRect(x: r.x + 18, y: r.y + 48, width: r.width - 36, height: 28), 18, white, .bold)
-            text(card.1, DashRect(x: r.x + 18, y: r.y + 82, width: r.width - 36, height: 42), 13, muted)
-            hits.append(DashHitRegion(id: "smartride.\(i)", rect: r))
+        func fill(_ rect: DashRect, _ color: DashColor, radius: Double = 0) {
+            if radius > 0 {
+                commands.append(.fill(.roundedRect(rect, topLeft: radius, topRight: radius,
+                                                   bottomRight: radius, bottomLeft: radius), color, .nonZero))
+            } else {
+                commands.append(.fill(.rect(rect), color, .nonZero))
+            }
         }
-        if page == .music, let playing = nowPlaying {
-            text(playing.artist, DashRect(x: 30, y: h - 34, width: w - 60, height: 22), 13, muted)
+
+        // Opaque right rail: the original map remains visible in the left 60%.
+        fill(DashRect(x: sideX, y: 0, width: sideW, height: h), panel)
+        fill(DashRect(x: sideX, y: 0, width: 4, height: h), accent)
+        text("CFMOTO  •  SMART RIDE", DashRect(x: sideX + 18, y: 12, width: sideW - 36, height: 20), 11, muted, .bold)
+
+        let tabs = Page.allCases
+        let tabTop = 42.0
+        let tabGap = 7.0
+        let tabH = min(42.0, max(32.0, (h * 0.22 - tabGap * 2) / 3))
+        for (index, tab) in tabs.enumerated() {
+            let y = tabTop + Double(index) * (tabH + tabGap)
+            let rect = DashRect(x: sideX + 14, y: y, width: sideW - 28, height: tabH)
+            if selectedPage == tab { fill(rect, selected, radius: 9) }
+            if selectedPage == tab {
+                fill(DashRect(x: rect.x, y: rect.y + 7, width: 3, height: tabH - 14), accent, radius: 2)
+            }
+            text(tab.symbol, DashRect(x: rect.x + 14, y: rect.y + 5, width: rect.width - 26, height: tabH - 10),
+                 14, selectedPage == tab ? white : muted, .bold)
+            hits.append(DashHitRegion(id: "smartride.tab.\(index)", rect: rect))
+        }
+
+        let dividerY = h * 0.49
+        fill(DashRect(x: sideX + 14, y: dividerY, width: sideW - 28, height: 1), DashColor(rgb: 0x2A3544))
+
+        // Bike telemetry is deliberately not fabricated. These fields remain visible,
+        // but show unavailable until the protocol supplies verified motorcycle values.
+        let metricTop = dividerY + 12
+        let metricGap = 8.0
+        let metricW = (sideW - 36) / 2
+        let speedRect = DashRect(x: sideX + 14, y: metricTop, width: metricW, height: max(58, h * 0.22))
+        let rpmRect = DashRect(x: speedRect.x + metricW + metricGap, y: metricTop, width: metricW, height: speedRect.height)
+        fill(speedRect, DashColor(rgb: 0x172231), radius: 9)
+        fill(rpmRect, DashColor(rgb: 0x172231), radius: 9)
+        text("VELOCIDADE", DashRect(x: speedRect.x + 8, y: speedRect.y + 7, width: metricW - 16, height: 14), 9, muted, .bold)
+        text("RPM", DashRect(x: rpmRect.x + 8, y: rpmRect.y + 7, width: metricW - 16, height: 14), 9, muted, .bold)
+        text("—", DashRect(x: speedRect.x + 8, y: speedRect.y + 22, width: metricW - 16, height: 29), 23, white, .bold)
+        text("—", DashRect(x: rpmRect.x + 8, y: rpmRect.y + 22, width: metricW - 16, height: 29), 23, white, .bold)
+        text("SEM TELEMETRIA", DashRect(x: sideX + 16, y: metricTop + speedRect.height + 5, width: sideW - 32, height: 13), 9, muted)
+
+        if page == .music {
+            let title = nowPlaying?.title ?? "Sem reprodução"
+            let artist = nowPlaying?.artist ?? "Inicia música no iPhone"
+            text(title, DashRect(x: sideX + 16, y: h - 48, width: sideW - 32, height: 18), 12, white, .bold)
+            text(artist, DashRect(x: sideX + 16, y: h - 27, width: sideW - 32, height: 15), 10, muted)
+        } else if page == .navigation {
+            let hint = "MAPA  •  60% DO ECRÃ"
+            text(hint, DashRect(x: 18, y: h - 22, width: sideX - 36, height: 14), 10, muted)
         } else {
-            text("← → MUDAR SECÇÃO     ENTER CONFIRMAR     HOME INÍCIO",
-                 DashRect(x: 30, y: h - 30, width: w - 60, height: 20), 11, muted)
+            text("Dados da mota indisponíveis", DashRect(x: sideX + 16, y: h - 28, width: sideW - 32, height: 16), 10, muted)
         }
-        return DashDisplayList(size: canvas, background: bg, commands: commands, hitRegions: hits)
+
+        text("◀ ▶ SELECIONAR   •   ENTER ABRIR", DashRect(x: sideX + 14, y: h - 13, width: sideW - 28, height: 10), 8, muted)
+        return DashDisplayList(size: canvas, background: map?.background ?? bg, commands: commands, hitRegions: hits)
     }
 
     func holdDisplayList(now: TimeInterval) -> DashDisplayList {
