@@ -65,6 +65,17 @@ final class HandlebarPresetTests: XCTestCase {
         XCTAssertEqual(HandlebarPresets.completed([.navBack: .up])[.navBack], .up)
     }
 
+    func testSmartRideMappingUsesSingleForNavigationAndDoubleForActions() {
+        let m = HandlebarPresets.smartRideMapping
+        XCTAssertEqual(m.count, 9)
+        XCTAssertEqual(m[.selectPress], .knobFwd)       // SET tap = right
+        XCTAssertEqual(m[.selectDouble], .select)       // SET double = Enter
+        XCTAssertEqual(m[.selectLong], .none)
+        XCTAssertEqual(m[.navBack], .knobBack)          // BACK tap = left
+        XCTAssertEqual(m[.navBackDouble], .back)        // BACK double = Back
+        XCTAssertEqual(m[.navBackLong], .none)
+    }
+
     func testIdsRoundTripAndPresetIds() {
         for a in ButtonAction.allCases { XCTAssertEqual(ButtonAction(rawValue: a.rawValue), a) }
         XCTAssertEqual(ButtonClusterPreset(rawValue: "five_way"), .fiveWay)
