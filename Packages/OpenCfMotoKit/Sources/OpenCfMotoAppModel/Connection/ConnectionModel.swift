@@ -577,6 +577,7 @@ public final class ConnectionModel {
         if let s = session, core.services.wifi.supportsAutomaticJoin { lingeringWifiSSID = s.qr.ssid }
         teardownSession(keepWifi: true)
         ride.sessionChanged(active: false, mirror: false)
+        controls.setSmartRideMode(false)
         controls.sessionChanged(active: false, mirror: false)
         mode = .none
         manualJoin = nil
