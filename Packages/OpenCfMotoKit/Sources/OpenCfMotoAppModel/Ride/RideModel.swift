@@ -558,8 +558,13 @@ public final class RideModel {
     /// encoder, or the phone locked), the rider sees no live controls: dash keys and touches act on nothing.
     var dashShowsHoldPicture: Bool { core.services.projection.stats.mode == "hold" }
 
-    /// Ghost-filtered dash touch (canvas pixels). Ignored while the hold picture shows (P0, D17).
+    /// Ghost-filtered dash touch (canvas pixels). Ignored while the hold picture shows (P0, D17)
+    /// and in SmartRide, whose interface is deliberately controlled only by physical handlebar keys.
     func handleDashTouch(_ touch: DashTouch) {
+        guard !smartRideActive else {
+            Log.d("RIDE", "[dash] touch ignored: SmartRide is handlebar-only")
+            return
+        }
         guard !dashShowsHoldPicture else {
             Log.d("RIDE", "[dash] touch ignored: the dash shows the hold picture")
             return
@@ -762,7 +767,14 @@ public final class RideModel {
         core.navigation.updateLocation(fix)
         core.tripRecorder.ingest(fix) // no-op unless recording
         let units = cachedSettings.map.units
-        let text = DashFormat.speed(mps: fix.speedMps ?? 0, units: units) + " " + DashFormat.speedUnit(units)
+        let text: String
+        if let speed = fix.speedMps, speed.isFinite, speed >= 0 {
+            text = DashFormat.speed(mps: speed, units: units) + " " + DashFormat.speedUnit(units)
+        } else {
+            // Core Location uses negative speed for an invalid / unavailable GPS speed.
+            // Keep it unavailable instead of presenting a misleading 0 km/h.
+            text = ""
+        }
         if text != speedText { speedText = text }
         updateGpsStatus()
         setNeedsModelUpdate()
@@ -848,7 +860,11 @@ public final class RideModel {
         if s.keepScreenOn != old.keepScreenOn { applyIdleTimer() }
         if s.logTrips != old.logTrips { evaluateTripAutoLog() }
         if s.map.units != old.map.units, let fix = lastFix {
-            speedText = DashFormat.speed(mps: fix.speedMps ?? 0, units: s.map.units) + " " + DashFormat.speedUnit(s.map.units)
+            if let speed = fix.speedMps, speed.isFinite, speed >= 0 {
+                speedText = DashFormat.speed(mps: speed, units: s.map.units) + " " + DashFormat.speedUnit(s.map.units)
+            } else {
+                speedText = ""
+            }
         }
         earlyProfile = Self.earlyProfile(core: core, settings: s) // the selected bike may have changed
         setNeedsModelUpdate()
