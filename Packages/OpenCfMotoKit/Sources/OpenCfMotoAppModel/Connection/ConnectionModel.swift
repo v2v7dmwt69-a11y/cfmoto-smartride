@@ -315,6 +315,7 @@ public final class ConnectionModel {
         teardownSession(keepWifi: false)
         forgetLingeringWifi(except: nil)
         ride.sessionChanged(active: false, mirror: false)
+        controls.setSmartRideMode(false)
         controls.sessionChanged(active: false, mirror: false)
         core.services.setPreferCellular(false)
         mode = .none
@@ -524,6 +525,7 @@ public final class ConnectionModel {
         Log.i("APP", "→ \(newMode == .mirror ? "Mirror" : "Connect")\(trigger == .auto ? " (auto)" : ""): '\(bike.name)'")
         ride.setProjectionMode(newMode)
         ride.sessionChanged(active: true, mirror: newMode == .mirror)
+        controls.setSmartRideMode(newMode == .smartRide)
         controls.sessionChanged(active: true, mirror: newMode == .mirror)
         setPhase(newMode == .mirror ? .mirroring : .joiningWifi, detail: bike.name)
         sessionTask = Task { [weak self] in await self?.runSession(gen) }
