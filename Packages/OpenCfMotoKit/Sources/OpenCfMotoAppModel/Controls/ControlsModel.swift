@@ -62,6 +62,8 @@ public final class ControlsModel {
     @ObservationIgnored private var probeStreaming = false
     @ObservationIgnored private var sessionActive = false
     @ObservationIgnored private var mirrorMode = false
+    /// SmartRide has its own handlebar map; the user's normal Dash UI mapping is restored on exit.
+    @ObservationIgnored private var smartRideMode = false
     /// The rider claimed the remote explicitly (`setRemoteEnabled(true)`): kept after a ride ends;
     /// dropped by turning the opt-in off and by mirroring.
     @ObservationIgnored private var claimedByRider = false
@@ -187,6 +189,14 @@ public final class ControlsModel {
         musicReclaimTask = nil
     }
 
+    /// ConnectionModel: switch only the active SmartRide session to its dedicated handlebar map.
+    /// The saved per-bike map remains untouched and is restored when SmartRide ends.
+    func setSmartRideMode(_ active: Bool) {
+        guard smartRideMode != active else { return }
+        smartRideMode = active
+        reloadConfiguration()
+    }
+
     /// ConnectionModel: streaming started/stopped (presence probes, mirror mode disables).
     func linkStreamingChanged(_ streaming: Bool, mirror: Bool) {
         if mirror != mirrorMode {
@@ -301,7 +311,22 @@ public final class ControlsModel {
     private func reloadConfiguration() {
         let store = core.settings
         let bike = core.garage.selected?.id
-        engine.configuration = .init(settings: core.currentSettings, snappySingles: store.snappySingles)
+        var configuration = HandlebarGestureEngine.Configuration(settings: core.currentSettings, snappySingles: store.snappySingles)
+        if smartRideMode {
+            // The physical SET/Select is a discrete AVRCP event on iOS: use its short press
+            // to move right. The API does not expose a SET press/release pair, so selectLong
+            // is configured for future-capable transports but cannot currently be detected.
+            configuration.buttonMap[.selectPress] = .knobFwd
+            configuration.buttonMap[.selectLong] = .select
+            // BACK's seekBackward begin/end is observable on some dashboards, so keep short
+            // BACK as left and use the actual hold gesture as Back when the source provides it.
+            configuration.buttonMap[.navBack] = .knobBack
+            configuration.buttonMap[.navBackLong] = .back
+            configuration.buttonMap[.navFwd] = .knobFwd
+            configuration.buttonMap[.up] = .up
+            configuration.buttonMap[.down] = .down
+        }
+        engine.configuration = configuration
         syncRemoteClaim() // capture switched on / off, or another bike selected
         let stored = store.presence(forBike: bike)
         if bike != bikeId {
