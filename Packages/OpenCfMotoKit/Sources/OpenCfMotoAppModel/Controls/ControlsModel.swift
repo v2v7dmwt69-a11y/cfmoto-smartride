@@ -331,18 +331,11 @@ public final class ControlsModel {
         let bike = core.garage.selected?.id
         var configuration = HandlebarGestureEngine.Configuration(settings: core.currentSettings, snappySingles: store.snappySingles)
         if smartRideMode {
-            // SmartRide: SET tap = right, SET double-tap = Enter; BACK tap = left,
+            // SET tap = right, SET double-tap = Enter; BACK tap = left,
             // BACK double-tap = Back. Defer singles so a double never performs the
-            // single action first. The default engine window is 300 ms.
+            // single action first. The rider's configured double-tap window applies (300 ms default).
             configuration.snappySingles = false
-            configuration.buttonMap[.selectPress] = .knobFwd
-            configuration.buttonMap[.selectDouble] = .select
-            configuration.buttonMap[.selectLong] = .none
-            configuration.buttonMap[.navBack] = .knobBack
-            configuration.buttonMap[.navBackDouble] = .back
-            configuration.buttonMap[.navBackLong] = .none
-            configuration.buttonMap[.navFwd] = .knobFwd
-            configuration.buttonMap[.navFwdLong] = .none
+            configuration.buttonMap = HandlebarPresets.smartRideMapping
         }
         engine.configuration = configuration
         syncRemoteClaim() // capture switched on / off, or another bike selected
