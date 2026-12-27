@@ -464,7 +464,7 @@ public final class RideModel {
         smartRideActive = active
         projectionRouter.setSmartRide(active)
         smartRide.update(canvas: negotiatedCanvas.map { DashSize(width: Double($0.width), height: Double($0.height)) }
-                         ?? previewCanvas.size, nowPlaying: nowPlayingProvider?())
+                         ?? previewCanvas.size, nowPlaying: nowPlayingProvider?(), speedText: speedText)
         core.services.projection.invalidate()
     }
 
@@ -877,7 +877,7 @@ public final class RideModel {
         updateScheduled = false
         let m = buildModel()
         if canvasSize != m.canvas { canvasSize = m.canvas }
-        smartRide.update(canvas: m.canvas, nowPlaying: nowPlayingProvider?())
+        smartRide.update(canvas: m.canvas, nowPlaying: nowPlayingProvider?(), speedText: speedText)
         guard m != lastModel else { return }
         lastModel = m
         ui.update(m)
