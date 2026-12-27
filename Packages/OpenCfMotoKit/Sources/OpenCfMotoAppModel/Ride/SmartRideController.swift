@@ -74,7 +74,6 @@ final class SmartRideController: @unchecked Sendable {
         let current = selectedPage.rawValue
         let next = (current + delta % count + count) % count
         selectedPage = Page(rawValue: next) ?? .navigation
-        page = selectedPage
     }
 
     /// Reuses the real map display list produced by DashUIController, then lays out the
